@@ -172,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 15),
                   
                   const Text(
-                    "TEST UPDATE GITHUB",
+                    "Welcome",
                     style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   const Text(
