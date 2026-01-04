@@ -28,6 +28,7 @@ class _ReportScreenState extends State<ReportScreen> {
   bool isLostItem = true;
   bool _isSubmitting = false;
   bool _isLoadingReports = true;
+  String? _editingReportId; 
 
   List<Map<String, dynamic>> _myReports = [];
   File? _selectedImage;
@@ -105,8 +106,7 @@ class _ReportScreenState extends State<ReportScreen> {
     if (user == null) return null;
 
     final ext = path.extension(image.path);
-    final fileName =
-        '${user.id}/${DateTime.now().millisecondsSinceEpoch}$ext';
+    final fileName = '${user.id}/${DateTime.now().millisecondsSinceEpoch}$ext';
 
     await supabase.storage.from('report-images').upload(
           fileName,
@@ -150,7 +150,45 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  // SUBMIT REPORT
+  void _editReport(Map<String, dynamic> report) {
+    setState(() {
+      _editingReportId = report['id']; 
+      _itemController.text = report['title'] ?? '';
+      _brandController.text = report['brand'] ?? '';
+      _descController.text = report['description'] ?? '';
+      _locationController.text = report['location'] ?? '';
+      _timeController.text = report['time_description'] ?? '';
+      isLostItem = (report['report_type'] == 'lost');
+    });
+  }
+
+  Future<void> _deleteReport(String id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete Report"),
+        content: const Text("Are you sure you want to delete this?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Delete", style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await supabase.from('reports').delete().eq('id', id);
+      setState(() {
+        _myReports.removeWhere((item) => item['id'] == id);
+      });
+      
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Report deleted")));
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error deleting: $e")));
+    }
+  }
+
   Future<void> _submitReport() async {
     if (_itemController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -166,36 +204,43 @@ class _ReportScreenState extends State<ReportScreen> {
       if (user == null) throw Exception("Not authenticated");
 
       String? imageUrl;
+      
       if (_selectedImage != null) {
         imageUrl = await _uploadImage(_selectedImage!);
       }
 
-      await supabase.from('reports').insert({
+      final dataToSubmit = {
         'user_id': user.id,
         'report_type': isLostItem ? 'lost' : 'found',
         'title': _itemController.text.trim(),
-        'brand': _brandController.text.trim().isEmpty
-            ? null
-            : _brandController.text.trim(),
-        'description': _descController.text.trim().isEmpty
-            ? null
-            : _descController.text.trim(),
-        'location': _locationController.text.trim().isEmpty
-            ? null
-            : _locationController.text.trim(),
-        'time_description': _timeController.text.trim().isEmpty
-            ? null
-            : _timeController.text.trim(),
-        'image_url': imageUrl,
+        'brand': _brandController.text.trim().isEmpty ? null : _brandController.text.trim(),
+        'description': _descController.text.trim().isEmpty ? null : _descController.text.trim(),
+        'location': _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),
+        'time_description': _timeController.text.trim().isEmpty ? null : _timeController.text.trim(),
         'status': 'active',
-      });
+      };
+
+      if (imageUrl != null) {
+        dataToSubmit['image_url'] = imageUrl;
+      }
+
+      if (_editingReportId != null) {
+        await supabase
+            .from('reports')
+            .update(dataToSubmit)
+            .eq('id', _editingReportId!); 
+
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Report Updated!")));
+      } else {
+        dataToSubmit['image_url'] = imageUrl; 
+        
+        await supabase.from('reports').insert(dataToSubmit);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Report Created!")));
+      }
 
       _clearForm();
       await _fetchMyReports();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Report submitted successfully")),
-      );
     } catch (e) {
       debugPrint('SUBMIT ERROR: $e');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -212,28 +257,33 @@ class _ReportScreenState extends State<ReportScreen> {
     _locationController.clear();
     _timeController.clear();
     _descController.clear();
-    setState(() => _selectedImage = null);
+    setState(() {
+      _selectedImage = null;
+      _editingReportId = null; 
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-    appBar: AppBar(
-      title: Text(
-        isLostItem ? "Report Lost Item" : "Report Found Item",
-        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+      appBar: AppBar(
+        title: Text(
+          _editingReportId != null 
+              ? "Edit Report" 
+              : (isLostItem ? "Report Lost Item" : "Report Found Item"),
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        automaticallyImplyLeading: widget.showBack,
+        leading: widget.showBack
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_ios, color: Colors.black),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
       ),
-      backgroundColor: Colors.white,
-      elevation: 0,
-      centerTitle: true,
-      automaticallyImplyLeading: widget.showBack,
-      leading: widget.showBack
-          ? IconButton(
-              icon: const Icon(Icons.arrow_back_ios, color: Colors.black),
-              onPressed: () => Navigator.pop(context),
-            )
-          : null,
-    ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -253,6 +303,15 @@ class _ReportScreenState extends State<ReportScreen> {
             _buildTextField("Description", "...", _descController, maxLines: 2),
             const SizedBox(height: 20),
             _buildSubmitButton(),
+            
+            if (_editingReportId != null) 
+              Center(
+                child: TextButton(
+                  onPressed: _clearForm, 
+                  child: const Text("Cancel Edit", style: TextStyle(color: Colors.red))
+                ),
+              ),
+
             const SizedBox(height: 40),
             const Divider(),
             const SizedBox(height: 10),
@@ -299,6 +358,22 @@ class _ReportScreenState extends State<ReportScreen> {
                     ? Colors.red
                     : Colors.green,
               ),
+            ),
+            trailing: PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') _editReport(r);
+                if (value == 'delete') _deleteReport(r['id']);
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Row(children: [Icon(Icons.edit, size: 20), SizedBox(width: 8), Text("Edit")]),
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(children: [Icon(Icons.delete, color: Colors.red, size: 20), SizedBox(width: 8), Text("Delete", style: TextStyle(color: Colors.red))]),
+                ),
+              ],
             ),
           ),
         );
@@ -423,9 +498,12 @@ class _ReportScreenState extends State<ReportScreen> {
       width: double.infinity,
       child: ElevatedButton(
         onPressed: _isSubmitting ? null : _submitReport,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _editingReportId != null ? Colors.orange : null,
+        ),
         child: _isSubmitting
             ? const CircularProgressIndicator(color: Colors.white)
-            : const Text("Submit"),
+            : Text(_editingReportId != null ? "Update Report" : "Submit"),
       ),
     );
   }

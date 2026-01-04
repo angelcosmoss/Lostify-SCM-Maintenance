@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'item_details_screen.dart'; 
+import 'report_data.dart';         
 
 class ManageItemScreen extends StatefulWidget {
   const ManageItemScreen({super.key});
@@ -20,7 +22,6 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
     _fetchClaims();
   }
 
-  // FETCH CLAIMS
   Future<void> _fetchClaims() async {
     try {
       final res = await supabase
@@ -30,17 +31,13 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
             report_id,
             status,
             created_at,
-            staff_reports (
-              id,
-              title,
-              image_url
-            ),
+            staff_reports ( * ),  
             profiles!claims_requester_id_fkey (
               id,
               full_name,
               matric_number
             )
-          ''')
+          ''') 
           .order('created_at', ascending: false);
 
       setState(() {
@@ -72,17 +69,32 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
                   itemCount: _claims.length,
                   itemBuilder: (context, index) {
                     final claim = _claims[index];
-                    final report = claim['staff_reports'];
+                    final reportData = claim['staff_reports']; 
                     final profile = claim['profiles'];
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
-                        leading: report?['image_url'] != null
+                        onTap: () {
+                          if (reportData != null) {
+                            try {
+                              final item = ReportItem.fromMap(reportData);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ItemDetailsScreen(item: item),
+                                ),
+                              );
+                            } catch (e) {
+                              debugPrint("Error parsing item: $e");
+                            }
+                          }
+                        },
+                        leading: reportData?['image_url'] != null
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(6),
                                 child: Image.network(
-                                  report['image_url'],
+                                  reportData['image_url'],
                                   width: 50,
                                   height: 50,
                                   fit: BoxFit.cover,
@@ -90,7 +102,7 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
                               )
                             : const Icon(Icons.inventory),
                         title: Text(
-                          report?['title'] ?? 'Unknown item',
+                          reportData?['title'] ?? 'Unknown item',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Text(
@@ -100,8 +112,8 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
                         ),
                         isThreeLine: true,
                         trailing: claim['status'] == 'pending'
-                          ? _buildActionButtons(claim)
-                          : _buildStatusBadge(claim['status']),
+                            ? _buildActionButtons(claim)
+                            : _buildStatusBadge(claim['status']),
                       ),
                     );
                   },
@@ -109,7 +121,6 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
     );
   }
 
-  // STATUS BADGE
   Widget _buildStatusBadge(String status) {
     Color color;
     switch (status) {
@@ -133,7 +144,6 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
     );
   }
 
-  // UPDATE CLAIM STATUS BUTTON
   Widget _buildActionButtons(Map<String, dynamic> claim) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -141,57 +151,54 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
         IconButton(
           icon: const Icon(Icons.check_circle, color: Colors.green),
           tooltip: 'Approve',
-          onPressed: () => _updateClaimStatus(claim['report_id'], claim['id'], 'approved'),
+          onPressed: () =>
+              _updateClaimStatus(claim['report_id'], claim['id'], 'approved'),
         ),
         IconButton(
           icon: const Icon(Icons.cancel, color: Colors.red),
           tooltip: 'Reject',
-          onPressed: () => _updateClaimStatus(claim['report_id'], claim['id'], 'rejected'),
+          onPressed: () =>
+              _updateClaimStatus(claim['report_id'], claim['id'], 'rejected'),
         ),
       ],
     );
   }
 
-  // UPDATE CLAIM STATUS
-  Future<void> _updateClaimStatus(String reportId, String claimId, String newStatus) async {
+  Future<void> _updateClaimStatus(
+      String reportId, String claimId, String newStatus) async {
     try {
       await supabase
           .from('claims')
-          .update({'status': newStatus})
-          .eq('id', claimId);
+          .update({'status': newStatus}).eq('id', claimId);
 
       await _updateReportStatus(reportId, newStatus);
       await _fetchClaims();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Claim $newStatus')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Claim $newStatus')),
+        );
+      }
     } catch (e) {
       debugPrint('UPDATE CLAIM ERROR: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to update claim')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to update claim')),
+        );
+      }
     }
   }
 
-  // UPDATE REPORT STATUS
   Future<void> _updateReportStatus(String reportId, String newStatus) async {
     try {
-        if (newStatus == 'approved') {
-          await supabase
-              .from('reports')
-              .update({'status': 'claimed'})
-              .eq('id', reportId);
-        }
+      if (newStatus == 'approved') {
+        await supabase
+            .from('reports')
+            .update({'status': 'claimed'}).eq('id', reportId);
+      }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Report status updated')),
-      );
     } catch (e) {
       debugPrint('UPDATE REPORT ERROR: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to update report')),
-      );
     }
   }
 }
