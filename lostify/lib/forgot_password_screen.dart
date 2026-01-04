@@ -63,7 +63,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
-                image: NetworkImage('https://www.feb.unimas.my/images/2020/07/17/whatsapp-image-2020-07-17-at-12.25.29.jpeg'),
+                image: AssetImage('assets/images/background-image.jpeg'),
                 fit: BoxFit.cover,
                 colorFilter: ColorFilter.mode(Colors.black54, BlendMode.darken),
               ),
