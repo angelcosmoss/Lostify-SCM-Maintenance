@@ -247,7 +247,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       // LINKED BUTTON FOR FORGOT PASSWORD
                       TextButton(
                         onPressed: () {
-                          // Navigate to Forgot Password Screen
                           Navigator.pushNamed(context, '/forgot_password');
                         },
                         child: const Text("Forgot Password?", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -288,7 +287,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(color: Colors.white70)),
                       GestureDetector(
                         onTap: () {
-                          // Navigate to Sign Up Screen
                           Navigator.pushNamed(context, '/signup');
                         },
                         child: const Text(

@@ -47,7 +47,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         ),
       );
 
-      // Clear session and go back to login
+      // CLEAR SESSION AND GO BACK TO LOGIN
       await supabase.auth.signOut();
 
       Navigator.pushNamedAndRemoveUntil(

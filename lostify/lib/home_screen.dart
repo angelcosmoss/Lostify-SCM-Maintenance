@@ -8,8 +8,8 @@ import 'search_screen.dart';
 import 'notification_screen.dart';
 import 'chat_screen.dart';
 import 'profile_screen.dart';
-import 'manage_item_screen.dart';
 import 'staff_report_tabs_screen.dart';
+import 'report_home_tab.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -38,7 +38,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<Widget> get _screens => [
-        const HomeTab(),
+        // HOME TAB
+        _userRole == 'staff'
+                ? const ReportHomeTab()
+                : const HomeTab(),
+
         const SearchScreen(),
 
         // REPORT TAB
@@ -118,10 +122,7 @@ class _HomeTabState extends State<HomeTab> {
   bool _isLoadingUser = true;
   bool _isLoadingReports = true;
 
-  // Stores MY reports (Lost & Found history)
-  List<Map<String, dynamic>> _myReports = [];
-  
-  // Stores ALL found items (to check for matches)
+  List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _allFoundItems = [];
 
   @override
@@ -129,7 +130,8 @@ class _HomeTabState extends State<HomeTab> {
     super.initState();
     _fetchUser();
     _loadUserRole();
-    _fetchReportsAndMatches();
+    _fetchReports();
+    _fetchMatch();
   }
 
   // USER
@@ -166,8 +168,26 @@ class _HomeTabState extends State<HomeTab> {
     });
   }
 
-  // REPORTS + MATCH LOGIC
-  Future<void> _fetchReportsAndMatches() async {
+  // REPORTS
+  Future<void> _fetchReports() async {
+    try {
+      final res = await supabase
+          .from('reports')
+          .select()
+          .eq('status', 'active')
+          .order('created_at', ascending: false);
+
+      setState(() {
+        _reports = List<Map<String, dynamic>>.from(res);
+        _isLoadingReports = false;
+      });
+    } catch (_) {
+      setState(() => _isLoadingReports = false);
+    }
+  }
+
+  // MATCH
+  Future<void> _fetchMatch() async {
     try {
       final userId = supabase.auth.currentUser?.id;
       if (userId == null) {
@@ -188,7 +208,7 @@ class _HomeTabState extends State<HomeTab> {
           .eq('status', 'active');
 
       setState(() {
-        _myReports = List<Map<String, dynamic>>.from(myReportsRes);
+        _reports = List<Map<String, dynamic>>.from(myReportsRes);
         _allFoundItems = List<Map<String, dynamic>>.from(allFoundRes);
         _isLoadingReports = false;
       });
@@ -197,6 +217,7 @@ class _HomeTabState extends State<HomeTab> {
       setState(() => _isLoadingReports = false);
     }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -282,9 +303,9 @@ class _HomeTabState extends State<HomeTab> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _myReports.isEmpty
+                  _reports.isEmpty
                       ? "No reports submitted yet."
-                      : "${_myReports.length} total reports.",
+                      : "${_reports.length} total reports.",
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 Text(
@@ -305,7 +326,7 @@ class _HomeTabState extends State<HomeTab> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_myReports.isEmpty) {
+    if (_reports.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(20),
         child: Center(
@@ -333,10 +354,10 @@ class _HomeTabState extends State<HomeTab> {
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: _myReports.length,
+      itemCount: _reports.length,
       itemBuilder: (context, index) {
-        final r = _myReports[index];
-        return _buildReportCard(r);
+        final userReport = _reports[index];
+        return _buildReportCard(userReport);
       },
     );
   }
@@ -432,20 +453,16 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  // Helper Function: Checks if this lost item matches any found item in DB
   bool _checkForMatch(String? lostTitle, String? lostBrand) {
     if (lostTitle == null) return false;
     
     final query = lostTitle.toLowerCase();
     
-    // Check our cached list of ALL found items
     for (var foundItem in _allFoundItems) {
       final foundTitle = (foundItem['title'] ?? '').toString().toLowerCase();
-      final foundBrand = (foundItem['brand'] ?? '').toString().toLowerCase();
 
-      // Simple keyword matching
       if (foundTitle.contains(query)) return true;
-      if (query.length > 3 && foundTitle.contains(query.substring(0, 4))) return true; // partial match
+      if (query.length > 3 && foundTitle.contains(query.substring(0, 4))) return true;
     }
     return false;
   }

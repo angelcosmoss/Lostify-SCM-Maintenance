@@ -17,8 +17,7 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _isObscured = true;
   bool _isLoading = false;
 
-  // ---------------- REGISTER ----------------
-
+  // REGISTER
   Future<void> _register() async {
     final supabase = Supabase.instance.client;
 
@@ -40,12 +39,11 @@ class _SignupScreenState extends State<SignupScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // 1️⃣ Create auth user
       final authResponse = await supabase.auth.signUp(
         email: email,
         password: password,
         data: {
-          'full_name': fullName, // metadata
+          'full_name': fullName,
         },
       );
 
@@ -54,15 +52,13 @@ class _SignupScreenState extends State<SignupScreen> {
         throw Exception("Registration failed. Try again.");
       }
 
-      // 2️⃣ Insert login mapping (matric → email)
       await supabase.from('users').insert({
         'user_id': user.id,
         'matric_number': matric,
         'email': email,
-        'full_name': fullName, // ← REQUIRED
+        'full_name': fullName,
       });
 
-      // 3️⃣ Insert profile (FULL NAME LIVES HERE)
       await supabase.from('profiles').upsert({
         'id': user.id,
         'full_name': fullName,
@@ -86,8 +82,6 @@ class _SignupScreenState extends State<SignupScreen> {
       setState(() => _isLoading = false);
     }
   }
-
-  // ---------------- UI ----------------
 
   @override
   Widget build(BuildContext context) {
@@ -221,8 +215,7 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  // ---------------- SHARED INPUT ----------------
-
+  // INPUT
   Widget _buildTextField({
     required TextEditingController controller,
     required IconData icon,

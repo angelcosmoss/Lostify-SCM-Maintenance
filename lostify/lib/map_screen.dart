@@ -14,7 +14,6 @@ class _MapScreenState extends State<MapScreen> {
   LatLng? _currentPos;
 
   Future<void> _getCurrentLocation() async {
-    // Check permissions (Standard Geolocator logic)
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -36,7 +35,7 @@ class _MapScreenState extends State<MapScreen> {
       body: FmMap(
         mapController: _mapController,
         mapOptions: MapOptions(
-          initialCenter: const LatLng(1.4649, 110.4264), // UNIMAS
+          initialCenter: const LatLng(1.4649, 110.4264),
           initialZoom: 15,
           onTap: (tapPosition, point) {
             Navigator.pop(context, "Lat: ${point.latitude}, Lng: ${point.longitude}");

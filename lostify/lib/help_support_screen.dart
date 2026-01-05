@@ -22,12 +22,11 @@ class HelpSupportScreen extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 20),
-            // Contact Card
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(30),
               decoration: BoxDecoration(
-                color: const Color(0xFF310085), // UNIMAS Deep Purple 
+                color: const Color(0xFF310085),
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(color: Colors.purple.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5)),
@@ -51,14 +50,14 @@ class HelpSupportScreen extends StatelessWidget {
                   const Divider(color: Colors.white24),
                   const SizedBox(height: 20),
                   
-                  // Address Section
+                  // ADDRESS
                   _buildContactRow(
                     Icons.location_on, 
                     "University Malaysia Sarawak,\n94300 Kota Samarahan,\nSarawak, Malaysia"
                   ),
                   const SizedBox(height: 20),
                   
-                  // Phone Section
+                  // PHONE
                   _buildContactRow(
                     Icons.phone, 
                     "+60 82-583684/3690"
