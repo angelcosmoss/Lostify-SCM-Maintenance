@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'item_details_screen.dart'; 
+import 'item_details_from_claim_screen.dart'; 
 import 'report_data.dart';         
 
 class ManageItemScreen extends StatefulWidget {
@@ -82,7 +82,7 @@ class _ManageItemScreenState extends State<ManageItemScreen> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => ItemDetailsScreen(item: item),
+                                  builder: (_) => ItemDetailsScreenFromClaim(item: item),
                                 ),
                               );
                             } catch (e) {

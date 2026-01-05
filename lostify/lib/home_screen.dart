@@ -38,18 +38,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<Widget> get _screens => [
-    HomeTab(),
-    SearchScreen(),
+        const HomeTab(),
+        const SearchScreen(),
 
-    // REPORT TAB
-    _userRole == 'staff'
-        ? const StaffReportTabsScreen()
-        : const ReportScreen(),
+        // REPORT TAB
+        _userRole == 'staff'
+            ? const StaffReportTabsScreen()
+            : const ReportScreen(),
 
-    NotificationScreen(),
-    ProfileScreen(),
-  ];
-
+        const NotificationScreen(),
+        const ProfileScreen(),
+      ];
 
   void _onItemTapped(int index) {
     setState(() {
@@ -75,20 +74,28 @@ class _HomeScreenState extends State<HomeScreen> {
         showSelectedLabels: false,
         showUnselectedLabels: false,
         items: _userRole == 'staff'
-          ? const [
-              BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-              BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Search'),
-              BottomNavigationBarItem(icon: Icon(Icons.inventory_2), label: 'Manage'),
-              BottomNavigationBarItem(icon: Icon(Icons.notifications_none), label: 'Notify'),
-              BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Profile'),
-            ]
-          : const [
-              BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-              BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Search'),
-              BottomNavigationBarItem(icon: Icon(Icons.add_box_outlined), label: 'Report'),
-              BottomNavigationBarItem(icon: Icon(Icons.notifications_none), label: 'Notify'),
-              BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Profile'),
-            ],
+            ? const [
+                BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.search), label: 'Search'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.inventory_2), label: 'Manage'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.notifications_none), label: 'Notify'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.person_outline), label: 'Profile'),
+              ]
+            : const [
+                BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.search), label: 'Search'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.add_box_outlined), label: 'Report'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.notifications_none), label: 'Notify'),
+                BottomNavigationBarItem(
+                    icon: Icon(Icons.person_outline), label: 'Profile'),
+              ],
       ),
     );
   }
@@ -111,14 +118,18 @@ class _HomeTabState extends State<HomeTab> {
   bool _isLoadingUser = true;
   bool _isLoadingReports = true;
 
-  List<Map<String, dynamic>> _reports = [];  
+  // Stores MY reports (Lost & Found history)
+  List<Map<String, dynamic>> _myReports = [];
+  
+  // Stores ALL found items (to check for matches)
+  List<Map<String, dynamic>> _allFoundItems = [];
 
   @override
   void initState() {
     super.initState();
     _fetchUser();
     _loadUserRole();
-    _fetchReports(); 
+    _fetchReportsAndMatches();
   }
 
   // USER
@@ -155,20 +166,34 @@ class _HomeTabState extends State<HomeTab> {
     });
   }
 
-  // REPORTS
-  Future<void> _fetchReports() async {
+  // REPORTS + MATCH LOGIC
+  Future<void> _fetchReportsAndMatches() async {
     try {
-      final res = await supabase
+      final userId = supabase.auth.currentUser?.id;
+      if (userId == null) {
+        setState(() => _isLoadingReports = false);
+        return;
+      }
+
+      final myReportsRes = await supabase
           .from('reports')
           .select()
-          .eq('status', 'active')
+          .eq('user_id', userId)
           .order('created_at', ascending: false);
 
+      final allFoundRes = await supabase
+          .from('reports')
+          .select()
+          .eq('report_type', 'found')
+          .eq('status', 'active');
+
       setState(() {
-        _reports = List<Map<String, dynamic>>.from(res);
+        _myReports = List<Map<String, dynamic>>.from(myReportsRes);
+        _allFoundItems = List<Map<String, dynamic>>.from(allFoundRes);
         _isLoadingReports = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error fetching reports: $e');
       setState(() => _isLoadingReports = false);
     }
   }
@@ -176,24 +201,24 @@ class _HomeTabState extends State<HomeTab> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildTopBar(context),
-            const SizedBox(height: 10),
-            _buildHeader(),
-            const SizedBox(height: 20),
-            Text(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildTopBar(context),
+          const SizedBox(height: 10),
+          _buildHeader(),
+          const SizedBox(height: 20),
+          Text(
               _userRole == 'staff'
-                ? "Lostify Report Activity"
-                : "Your Report Activity",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            _buildReportList(),
-          ],
-        ),
-      );
+                  ? "Lostify Report Activity"
+                  : "Your Activity History",
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          _buildReportList(),
+        ],
+      ),
+    );
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -203,7 +228,8 @@ class _HomeTabState extends State<HomeTab> {
         const SizedBox(width: 40),
         Text(
           "L O S T I F Y",
-          style: GoogleFonts.deliciousHandrawn(fontSize: 20, fontWeight: FontWeight.bold),
+          style: GoogleFonts.deliciousHandrawn(
+              fontSize: 20, fontWeight: FontWeight.bold),
         ),
         IconButton(
           icon: const Icon(Icons.smart_toy_outlined, color: Colors.blue),
@@ -217,67 +243,69 @@ class _HomeTabState extends State<HomeTab> {
       ],
     );
   }
-     
+
   Widget _buildHeader() {
-      return Row(
-        children: [
-          CircleAvatar(
-            radius: 30,
-            backgroundImage: !_isLoadingUser && _matricNumber != null
-                ? _userRole == 'staff'
-                    ? NetworkImage('https://upload.wikimedia.org/wikipedia/en/thumb/6/67/UNIMAS.svg/500px-UNIMAS.svg.png')
-                    : NetworkImage('https://studentphotos.unimas.my/$_matricNumber.jpg')
-                : null,
-            child: _isLoadingUser || _matricNumber == null
-                ? const Icon(Icons.person, color: Colors.grey)
-                : null,
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _isLoadingUser
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 30,
+          backgroundImage: !_isLoadingUser && _matricNumber != null
+              ? _userRole == 'staff'
+                  ? const NetworkImage(
+                      'https://upload.wikimedia.org/wikipedia/en/thumb/6/67/UNIMAS.svg/500px-UNIMAS.svg.png')
+                  : NetworkImage(
+                      'https://studentphotos.unimas.my/$_matricNumber.jpg')
+              : null,
+          child: _isLoadingUser || _matricNumber == null
+              ? const Icon(Icons.person, color: Colors.grey)
+              : null,
+        ),
+        const SizedBox(width: 15),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isLoadingUser
                       ? "Welcome…"
                       : _userRole == 'staff'
                           ? "Staff Dashboard"
                           : "Welcome, $_fullName",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _reports.isEmpty
-                        ? "No reports submitted yet."
-                        : "${_reports.length} reports currently active.",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  Text(
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _myReports.isEmpty
+                      ? "No reports submitted yet."
+                      : "${_myReports.length} total reports.",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text(
                     _userRole == 'staff'
-                      ? "Manage reported items efficiently."
-                      : "Keep track of your reports.",
-                      style: TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
+                        ? "Manage reported items efficiently."
+                        : "Track your lost & found history.",
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              ],
             ),
-          )
-        ],
-      );
-    }
+          ),
+        )
+      ],
+    );
+  }
 
   Widget _buildReportList() {
     if (_isLoadingReports) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_reports.isEmpty) {
+    if (_myReports.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(20),
         child: Center(
@@ -293,7 +321,7 @@ class _HomeTabState extends State<HomeTab> {
               ),
               const SizedBox(height: 10),
               const Text(
-                "No recent activity",
+                "No activity yet",
                 style: TextStyle(color: Colors.grey),
               ),
             ],
@@ -305,14 +333,13 @@ class _HomeTabState extends State<HomeTab> {
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: _reports.length,
+      itemCount: _myReports.length,
       itemBuilder: (context, index) {
-        final r = _reports[index];
+        final r = _myReports[index];
         return _buildReportCard(r);
       },
     );
   }
-
 
   Widget _buildReportCard(Map<String, dynamic> report) {
     return Card(
@@ -326,34 +353,100 @@ class _HomeTabState extends State<HomeTab> {
             borderRadius: BorderRadius.circular(8),
           ),
           child: report['image_url'] != null
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(report['image_url'], fit: BoxFit.cover),
-              )
-            : const Icon(Icons.image, color: Colors.grey),
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(report['image_url'], fit: BoxFit.cover),
+                )
+              : const Icon(Icons.image, color: Colors.grey),
         ),
         title: Text(report['title'],
-          style: const TextStyle(fontWeight: FontWeight.w500)),
+            style: const TextStyle(fontWeight: FontWeight.w500)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(report['description'] ?? '',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(
-              report['report_type'] == 'lost'
-                ? "Reported Lost"
-                : "Reported Found",
-              style: TextStyle(
-                color: report['report_type'] == 'lost'
-                  ? Colors.red
-                  : Colors.green,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 4),
+            _buildStatusBadge(report),
           ],
         ),
       ),
     );
+  }
+
+  // STATUS BADGE
+  Widget _buildStatusBadge(Map<String, dynamic> report) {
+    String type = report['report_type'];
+    String status = report['status'];
+    
+    String text = "";
+    Color color = Colors.grey;
+    IconData icon = Icons.info;
+
+    // FOUND ITEM LOGIC
+    if (type == 'found') {
+      if (status == 'active') {
+        text = "Waiting for owner";
+        color = Colors.orange;
+        icon = Icons.hourglass_empty;
+      } else if (status == 'claimed') {
+        text = "Claimed by Owner";
+        color = Colors.green;
+        icon = Icons.check_circle;
+      }
+    } 
+    // LOST ITEM LOGIC
+    else {
+      if (status == 'claimed') {
+        text = "Found & Returned";
+        color = Colors.green;
+        icon = Icons.check_circle;
+      } else {
+        bool matchFound = _checkForMatch(report['title'], report['brand']);
+        
+        if (matchFound) {
+          text = "Potential Match Found!";
+          color = Colors.blue;
+          icon = Icons.notifications_active;
+        } else {
+          text = "Not found yet";
+          color = Colors.redAccent;
+          icon = Icons.search;
+        }
+      }
+    }
+
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Helper Function: Checks if this lost item matches any found item in DB
+  bool _checkForMatch(String? lostTitle, String? lostBrand) {
+    if (lostTitle == null) return false;
+    
+    final query = lostTitle.toLowerCase();
+    
+    // Check our cached list of ALL found items
+    for (var foundItem in _allFoundItems) {
+      final foundTitle = (foundItem['title'] ?? '').toString().toLowerCase();
+      final foundBrand = (foundItem['brand'] ?? '').toString().toLowerCase();
+
+      // Simple keyword matching
+      if (foundTitle.contains(query)) return true;
+      if (query.length > 3 && foundTitle.contains(query.substring(0, 4))) return true; // partial match
+    }
+    return false;
   }
 }

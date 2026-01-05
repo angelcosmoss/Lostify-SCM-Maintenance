@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lostify/item_details_from_claim_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'item_details_screen.dart';
@@ -394,20 +395,56 @@ class _NotificationScreenState extends State<NotificationScreen> {
             ReportItem.fromMap(Map<String, dynamic>.from(report));
         final status = claim['status'];
 
-        return ListTile(
-          title: Text(report['title']),
-          subtitle: Text('Status: ${status.toUpperCase()}'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ItemDetailsScreen(item: reportItem),
-              ),
-            );
-          },
+        Color statusColor = Colors.orange;
+        IconData statusIcon = Icons.access_time_filled;
+
+        if (status == 'approved') {
+          statusColor = Colors.green;
+          statusIcon = Icons.check_circle;
+        } else if (status == 'rejected') {
+          statusColor = Colors.red;
+          statusIcon = Icons.cancel;
+        }
+
+        return Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(side: BorderSide(color: Colors.grey.shade200), borderRadius: BorderRadius.circular(10)),
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            leading: _buildImage(report['image_url']),
+            title: Text(report['title'] ?? "Item", style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Icon(statusIcon, size: 16, color: statusColor),
+                ),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Text(
+                    "Status: ${status.toUpperCase()}", 
+                    style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12)
+                  ),
+                ),
+              ],
+            ),
+            onTap: () {
+              if (reportItem != null) {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => ItemDetailsScreenFromClaim(item: reportItem!)));
+              }
+            }
+          ),
         );
       },
+    );
+  }
+
+  Widget _buildImage(String? url) {
+    if (url == null) return Container(width: 50, height: 50, color: Colors.grey.shade200, child: const Icon(Icons.image));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(url, width: 50, height: 50, fit: BoxFit.cover),
     );
   }
 

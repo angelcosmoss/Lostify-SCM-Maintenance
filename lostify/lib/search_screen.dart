@@ -4,7 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'services/user_service.dart';
 import 'item_details_screen.dart';
+import 'item_details_from_claim_screen.dart';
 import 'report_data.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -18,25 +20,31 @@ class _SearchScreenState extends State<SearchScreen> {
   final supabase = Supabase.instance.client;
   final TextEditingController _searchController = TextEditingController();
 
+  String _userRole = 'student';
+  String _selectedType = 'found';
+  
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _filteredReports = [];
-
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _fetchReports();
-    _searchController.addListener(_runFilter);
+    _fetchReports(); 
+    _searchController.addListener(_runLocalFilter);
+    _loadUserRole();
   }
 
-  // ---------------- FETCH REPORTS ----------------
-
+  // FETCH REPORTS
   Future<void> _fetchReports() async {
+    setState(() => _isLoading = true);
+    
     try {
       final res = await supabase
-          .from('staff_reports')
+          .from('reports')
           .select()
+          .eq('status', 'active') 
+          .eq('report_type', _selectedType)
           .order('created_at', ascending: false);
 
       setState(() {
@@ -44,79 +52,99 @@ class _SearchScreenState extends State<SearchScreen> {
         _filteredReports = _reports;
         _isLoading = false;
       });
+      
+      if (_searchController.text.isNotEmpty) {
+        _runLocalFilter();
+      }
+      
     } catch (e) {
       debugPrint('SEARCH FETCH ERROR: $e');
       setState(() => _isLoading = false);
     }
   }
 
-  // ---------------- SEARCH ----------------
-
-  void _runFilter() {
+  // LOCAL TEXT FILTER
+  void _runLocalFilter() {
     final query = _searchController.text.toLowerCase();
 
     setState(() {
       _filteredReports = _reports.where((item) {
-        return item['title'].toString().toLowerCase().contains(query) ||
-            (item['brand'] ?? '')
-                .toString()
-                .toLowerCase()
-                .contains(query);
+        final title = item['title'].toString().toLowerCase();
+        final brand = (item['brand'] ?? '').toString().toLowerCase();
+        return title.contains(query) || brand.contains(query);
       }).toList();
     });
   }
 
-  // ---------------- VISUAL SEARCH ----------------
+  Future<void> _loadUserRole() async {
+    final role = await UserService.getUserRole();
+    setState(() {
+      _userRole = role;
+    });
+  }
 
+  // VISUAL SEARCH
   Future<void> _performVisualSearch() async {
     final picker = ImagePicker();
     final XFile? photo = await picker.pickImage(source: ImageSource.camera);
     if (photo == null) return;
 
-    final inputImage = InputImage.fromFilePath(photo.path);
-    final labeler = ImageLabeler(
-      options: ImageLabelerOptions(confidenceThreshold: 0.5),
-    );
-
-    final labels = await labeler.processImage(inputImage);
-    labeler.close();
-
-    if (labels.isNotEmpty) {
-      setState(() {
-        _searchController.text = labels.first.label;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Detected: ${labels.first.label}")),
+    try {
+      final inputImage = InputImage.fromFilePath(photo.path);
+      final labeler = ImageLabeler(
+        options: ImageLabelerOptions(confidenceThreshold: 0.5),
       );
+
+      final labels = await labeler.processImage(inputImage);
+      labeler.close();
+
+      if (labels.isNotEmpty) {
+        setState(() {
+          _searchController.text = labels.first.label;
+        });
+        _runLocalFilter();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Detected: ${labels.first.label}")),
+        );
+      }
+    } catch (e) {
+      debugPrint("Visual Search Error: $e");
     }
   }
-
-  // ---------------- UI ----------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSearchBar(),
-              const SizedBox(height: 20),
-              _buildBanner(),
-              const SizedBox(height: 20),
-              _buildResults(),
-            ],
-          ),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSearchBar(),
+                    const SizedBox(height: 20),
+                    _buildBanner(),
+                    const SizedBox(height: 15),
+                    
+                    _buildTypeToggles(),
+                    const SizedBox(height: 20),
+                    
+                    _buildResults(),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // ---------------- SEARCH BAR ----------------
-
+  // SEARCH BAR
   Widget _buildSearchBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -128,7 +156,9 @@ class _SearchScreenState extends State<SearchScreen> {
         controller: _searchController,
         decoration: InputDecoration(
           icon: const Icon(Icons.search, color: Colors.grey),
-          hintText: "Search items...",
+          hintText: _selectedType == 'found' 
+              ? "Search found items..." 
+              : "Search lost reports...",
           border: InputBorder.none,
           suffixIcon: IconButton(
             icon: const Icon(Icons.center_focus_weak, color: Colors.blue),
@@ -139,35 +169,90 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  // ---------------- BANNER ----------------
-
+  // BANNER
   Widget _buildBanner() {
-    return Column(
+    return Center(
+      child: Text(
+        "What have you lost today?",
+        style: GoogleFonts.deliciousHandrawn(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  // TOGGLE BUTTONS
+  Widget _buildTypeToggles() {
+    return Row(
       children: [
-        const SizedBox(height: 10),
-        Center(
-          child: Text(
-            "What have you lost today?",
-            style: GoogleFonts.deliciousHandrawn(
-              fontSize: 24,
-            ),
-          ),
+        Expanded(
+          child: _buildToggleButton("Found Items", 'found'),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildToggleButton("Lost Items", 'lost'),
         ),
       ],
     );
   }
 
-  // ---------------- RESULTS ----------------
+  Widget _buildToggleButton(String title, String type) {
+    final bool isSelected = _selectedType == type;
+    return GestureDetector(
+      onTap: () {
+        if (_selectedType != type) {
+          setState(() {
+            _selectedType = type;
+          });
+          _fetchReports();
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.black : Colors.grey.shade200,
+          borderRadius: BorderRadius.circular(10),
+          border: isSelected 
+              ? Border.all(color: Colors.black)
+              : Border.all(color: Colors.transparent),
+        ),
+        child: Center(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: isSelected ? Colors.white : Colors.grey.shade600,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
+  // RESULTS
   Widget _buildResults() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
     if (_filteredReports.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
-        child: Center(child: Text("No items match your search")),
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(Icons.search_off, size: 40, color: Colors.grey.shade300),
+              const SizedBox(height: 10),
+              Text(
+                _selectedType == 'found' 
+                  ? "No found items match." 
+                  : "No lost reports match.",
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -190,7 +275,10 @@ class _SearchScreenState extends State<SearchScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => ItemDetailsScreen(item: reportItem),
+                builder: (_) => 
+                _userRole == 'staff'
+                ? ItemDetailsScreenFromClaim(item: reportItem)
+                : ItemDetailsScreen(item: reportItem),
               ),
             );
           },
@@ -203,8 +291,6 @@ class _SearchScreenState extends State<SearchScreen> {
       },
     );
   }
-
-  // ---------------- GRID ITEM ----------------
 
   Widget _buildBelongingItem(
     String title,
@@ -219,22 +305,24 @@ class _SearchScreenState extends State<SearchScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
               color: Colors.grey.shade200,
-              image: imageUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(imageUrl),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
             ),
-            child: imageUrl == null
-                ? const Center(
+            child: imageUrl != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (c, o, s) => const Icon(Icons.broken_image, color: Colors.grey),
+                    ),
+                  )
+                : const Center(
                     child: Icon(
                       Icons.image,
                       size: 40,
                       color: Colors.grey,
                     ),
-                  )
-                : null,
+                  ),
           ),
         ),
         const SizedBox(height: 8),
