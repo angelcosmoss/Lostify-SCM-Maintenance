@@ -30,7 +30,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           .from('users')
           .select('email')
           .eq('matric_number', matric)
-          .single();
+          // SIMULATED CR-01: Handle missing matric number separately.
+          .maybeSingle();
+
+      // SIMULATED CR-01: Handle non-existing matric number.
+      if (response == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Matric number not found"),
+          ),
+        );
+        return;
+      }
 
       final email = response['email'] as String;
 
@@ -45,9 +56,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await Future.delayed(const Duration(seconds: 2));
       Navigator.pop(context);
     } catch (e) {
+      // SIMULATED CR-01: Handle network and service failures.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Matric number not found"),
+          content: Text("Unable to connect or complete the request. Please try again."),
         ),
       );
     } finally {
