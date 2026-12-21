@@ -83,6 +83,16 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
+  // SIMULATED CR-04: Release registration text controllers to prevent future leaks.
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _matricController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+  
   @override
   Widget build(BuildContext context) {
     return Scaffold(
