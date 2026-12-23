@@ -75,8 +75,9 @@ class _HomeScreenState extends State<HomeScreen> {
         type: BottomNavigationBarType.fixed,
         selectedItemColor: Colors.blue,
         unselectedItemColor: Colors.grey,
-        showSelectedLabels: false,
-        showUnselectedLabels: false,
+        // SIMULATED CR-03: Display all bottom navigation labels.
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
         items: _userRole == 'staff'
             ? const [
                 BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
